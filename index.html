@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Cherry - Confidential Terminal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&display=swap');
+
+        .font-mono { font-family: 'Fira Code', monospace; }
+        
+        body {
+            background-color: #050505;
+            color: #22c55e;
+            overflow-x: hidden;
+        }
+
+        /* CRT Scanline effect */
+        .scanlines {
+            position: relative;
+        }
+        .scanlines::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(
+                to bottom,
+                rgba(18, 16, 16, 0) 50%,
+                rgba(0, 0, 0, 0.15) 50%
+            );
+            background-size: 100% 4px;
+            z-index: 50;
+            pointer-events: none;
+        }
+
+        /* Terminal flicker */
+        @keyframes flicker {
+            0% { opacity: 0.97; }
+            50% { opacity: 1; }
+            100% { opacity: 0.98; }
+        }
+        .terminal-glow {
+            animation: flicker 0.15s infinite;
+            text-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
+        }
+        .terminal-border-glow {
+            box-shadow: 0 0 15px rgba(34, 197, 94, 0.2);
+        }
+    </style>
+</head>
+<body class="min-h-screen w-screen flex items-center justify-center scanlines p-4 font-mono select-none">
+
+    <!-- MAIN CONTAINER -->
+    <div class="w-full max-w-3xl border border-green-500 bg-black bg-opacity-90 rounded-md p-6 terminal-border-glow relative z-10">
+        
+        <!-- TERMINAL HEADER -->
+        <div class="flex items-center justify-between border-b border-green-800 pb-4 mb-6 text-xs sm:text-sm">
+            <div class="flex items-center space-x-2">
+                <span class="inline-block w-3 h-3 rounded-full bg-red-500"></span>
+                <span class="inline-block w-3 h-3 rounded-full bg-yellow-500"></span>
+                <span class="inline-block w-3 h-3 rounded-full bg-green-500"></span>
+                <span class="font-bold ml-2">TC_DECRYPT_SYS_V4.02</span>
+            </div>
+            <div class="text-green-600">STATUS: RESTRICTED_ACCESS</div>
+        </div>
+
+        <!-- LOGIN SCREEN -->
+        <div id="login-screen" class="space-y-6 terminal-glow">
+            <div class="text-center space-y-2">
+                <h1 class="text-2xl font-bold tracking-widest text-green-400">TEAM CHERRY ARCHIVE</h1>
+                <p class="text-xs text-green-600">UNAUTHORIZED ATTEMPTS TO ACCESS THIS DATABASE WILL BE LOGGED</p>
+            </div>
+
+            <div class="border border-green-900 p-4 rounded bg-green-950 bg-opacity-10 text-xs sm:text-sm space-y-2">
+                <p class="text-yellow-500 font-bold">// SECURITY CHALLENGE ACTIVE</p>
+                <p>To access the Silksong internal log files, enter the 4-letter decryption override password.</p>
+                <p class="text-green-600"><span class="text-yellow-600">Clue:</span> Hornet's iconic, high-pitched battle shout when she attacks in Greenpath.</p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center gap-4 justify-center">
+                <div class="relative w-full sm:w-64">
+                    <span class="absolute left-3 top-2 text-green-500 text-sm">></span>
+                    <input type="text" id="password-input" maxlength="10" placeholder="ENTER ACCESS KEY" 
+                        class="w-full bg-transparent border border-green-500 rounded px-8 py-2 text-green-400 placeholder-green-800 focus:outline-none focus:ring-1 focus:ring-green-400 text-center uppercase tracking-widest text-sm">
+                </div>
+                <button onclick="attemptLogin()" 
+                    class="w-full sm:w-auto px-6 py-2 bg-green-900 hover:bg-green-700 text-green-200 hover:text-white font-bold rounded transition-colors text-sm border border-green-500">
+                    DECRYPT
+                </button>
+            </div>
+
+            <!-- Custom Error/Message Box (No browser alerts) -->
+            <div id="login-message" class="hidden text-center text-sm py-2 px-4 border rounded bg-red-950 bg-opacity-20 border-red-500 text-red-400">
+            </div>
+        </div>
+
+        <!-- DASHBOARD SCREEN (Initially Hidden) -->
+        <div id="dashboard-screen" class="hidden space-y-6 terminal-glow">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-green-900 pb-4 gap-2">
+                <div>
+                    <h2 class="text-lg font-bold text-green-400">SYSTEM ARCHIVE: PROJECT_SILK</h2>
+                    <p class="text-xs text-green-600">Welcome, Guest Administrator</p>
+                </div>
+                <button onclick="logout()" class="px-3 py-1 text-xs border border-red-500 text-red-500 hover:bg-red-950 rounded transition-all">
+                    LOGOUT
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Sidebar Files -->
+                <div class="flex flex-col gap-2 border border-green-900 p-3 rounded bg-black">
+                    <span class="text-xs text-green-600 font-bold mb-1">AVAILABLE ARCHIVES:</span>
+                    <button onclick="showDoc('doc-intro')" id="btn-doc-intro" class="doc-btn text-left text-xs p-2 rounded bg-green-950 text-green-400 border border-green-500">
+                        📁 01_READ_ME.TXT
+                    </button>
+                    <button onclick="showDoc('doc-moves')" id="btn-doc-moves" class="doc-btn text-left text-xs p-2 rounded hover:bg-green-950 hover:text-green-400 text-green-600 border border-transparent">
+                        📁 02_HORNET_ABILITIES.LOG
+                    </button>
+                    <button onclick="showDoc('doc-notes')" id="btn-doc-notes" class="doc-btn text-left text-xs p-2 rounded hover:bg-green-950 hover:text-green-400 text-green-600 border border-transparent">
+                        📁 03_DEV_TEAM_NOTES.LOG
+                    </button>
+                </div>
+
+                <!-- Document Display Viewer -->
+                <div class="md:col-span-2 border border-green-900 p-4 rounded bg-green-950 bg-opacity-10 min-h-[220px] flex flex-col justify-between">
+                    <div id="document-content" class="text-xs sm:text-sm space-y-3 leading-relaxed">
+                        <!-- Documents will be loaded dynamically via JS -->
+                    </div>
+                    <div class="border-t border-green-900 pt-3 mt-4 flex items-center justify-between text-[10px] text-green-600">
+                        <span>SYSTEM STABLE</span>
+                        <span id="doc-char-count">CHARS: 242</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fun Mini-Game: Decrypting Progress Bar -->
+            <div class="border border-green-900 p-4 rounded bg-black">
+                <div class="flex justify-between items-center text-xs mb-2">
+                    <span class="text-green-400 font-bold">RE-CONSTRUCTING "RELEASE_DATE.EXE"...</span>
+                    <span id="progress-percent" class="text-yellow-500">0%</span>
+                </div>
+                <div class="w-full bg-green-950 h-3 rounded-full overflow-hidden border border-green-800">
+                    <div id="progress-bar" class="bg-green-500 h-full w-0 transition-all duration-300"></div>
+                </div>
+                <div class="mt-3 flex justify-between items-center flex-wrap gap-2">
+                    <p class="text-[11px] text-green-600" id="progress-status">Background compiler idle.</p>
+                    <button onclick="startDecryption()" id="decrypt-btn" class="px-3 py-1 bg-green-900 text-green-200 hover:text-white rounded border border-green-500 text-xs font-bold transition-all">
+                        RUN COMPILER
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- BACKGROUND SYSTEM OVERLAY GRAPHICS -->
+    <div class="fixed bottom-4 right-4 text-[10px] text-green-800 pointer-events-none z-0 hidden sm:block">
+        SYS_LOC: PHARLOOM_GRID_09<br>
+        SILK_PRESSURE: 100%<br>
+        THREAD_COUNT: 4,096
+    </div>
+
+    <script>
+        // Content Database
+        const documents = {
+            'doc-intro': {
+                title: "01_READ_ME.TXT",
+                content: `<strong>=== SYSTEM SECURITY OVERRIDE SUCCESSFUL ===</strong><br><br>
+Welcome back, Team Cherry Developer.<br><br>
+This interactive dashboard contains internal playtest reports and design documents regarding <strong>Hollow Knight: Silksong</strong>.<br><br>
+Select a file from the sidebar to inspect game design configurations, combat logs, and development updates.`
+            },
+            'doc-moves': {
+                title: "02_HORNET_ABILITIES.LOG",
+                content: `<strong>--- HORNET MOVE SETS & TOOLS ---</strong><br><br>
+<strong>1. Silk Spool Gauge:</strong> Unlike the Knight's SOUL, Hornet uses Silk. She can spend a full spool instantly to bind her wounds (healing three masks) even in mid-air!<br><br>
+<strong>2. Crest System:</strong> Customize Hornet's toolkit at benches. Tools use "Shell Shards" as ammunition:<br>
+• <em>Pimpinillo:</em> Explosive pins thrown forward.<br>
+• <em>Stinger:</em> Traps placed to hit unsuspecting bugs.<br>
+• <em>Buzzsaw:</em> High-speed ground wheels for multi-hit damage.`
+            },
+            'doc-notes': {
+                title: "03_DEV_TEAM_NOTES.LOG",
+                content: `<strong>--- PHARLOOM ENCOUNTERS ---</strong><br><br>
+• <em>Lace:</em> Battle patterns optimized. Her rapier thrusts are highly dynamic. Keep spacing in mind.<br><br>
+• <em>The Citadel:</em> Ascent scaling feels beautiful. Bell-based machinery adds amazing sound feedback during high-altitude platforming.<br><br>
+• <em>Benches:</em> Benches now spawn friendly travelling bugs occasionally, making the world of Pharloom feel alive and full of chatter.`
+            }
+        };
+
+        // Decryption Game Status
+        let progress = 0;
+        let isDecrypting = false;
+
+        // Login Logic
+        function attemptLogin() {
+            const passwordInput = document.getElementById('password-input').value.trim().toUpperCase();
+            const messageBox = document.getElementById('login-message');
+
+            if (passwordInput === 'SHAW') {
+                // Correct Password! Transition to Dashboard
+                messageBox.classList.add('hidden');
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('dashboard-screen').classList.remove('hidden');
+                
+                // Load default doc
+                showDoc('doc-intro');
+            } else if (passwordInput === '') {
+                showError("Please enter a decryption access key.");
+            } else {
+                showError("INVALID PASSKEY. ACCESS DENIED. (Remember: Hornet's loudest Greenpath shout!)");
+            }
+        }
+
+        function showError(msg) {
+            const messageBox = document.getElementById('login-message');
+            messageBox.textContent = msg;
+            messageBox.classList.remove('hidden');
+        }
+
+        // Dashboard Doc Viewer
+        function showDoc(docId) {
+            const doc = documents[docId];
+            if (!doc) return;
+
+            // Highlight Active Button
+            document.querySelectorAll('.doc-btn').forEach(btn => {
+                btn.classList.remove('bg-green-950', 'text-green-400', 'border-green-500');
+                btn.classList.add('hover:bg-green-950', 'hover:text-green-400', 'text-green-600', 'border-transparent');
+            });
+
+            const activeBtn = document.getElementById(`btn-${docId}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('hover:bg-green-950', 'hover:text-green-400', 'text-green-600', 'border-transparent');
+                activeBtn.classList.add('bg-green-950', 'text-green-400', 'border-green-500');
+            }
+
+            // Fill content
+            document.getElementById('document-content').innerHTML = doc.content;
+            document.getElementById('doc-char-count').textContent = `CHARS: ${doc.content.replace(/<[^>]*>/g, '').length}`;
+        }
+
+        // Mini-game Decryptor Bar
+        function startDecryption() {
+            if (isDecrypting) return;
+            isDecrypting = true;
+            
+            const btn = document.getElementById('decrypt-btn');
+            const statusText = document.getElementById('progress-status');
+            const bar = document.getElementById('progress-bar');
+            const percentText = document.getElementById('progress-percent');
+            
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+            statusText.textContent = "Compiling data threads...";
+
+            const interval = setInterval(() => {
+                progress += Math.floor(Math.random() * 8) + 3;
+                if (progress >= 100) {
+                    progress = 100;
+                    clearInterval(interval);
+                    
+                    bar.style.width = '100%';
+                    percentText.textContent = '100%';
+                    statusText.innerHTML = "<span class='text-yellow-400 font-bold'>DECRYPTION COMPLETE:</span> 'Game is ready when it is ready. Go play some Hollow Knight classics in the meantime!' 🐞";
+                    
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    btn.textContent = "RE-COMPILE";
+                    btn.disabled = false;
+                    isDecrypting = false;
+                } else {
+                    bar.style.width = progress + '%';
+                    percentText.textContent = progress + '%';
+                }
+            }, 150);
+        }
+
+        // Reset progress/Logout
+        function logout() {
+            document.getElementById('password-input').value = '';
+            document.getElementById('login-screen').classList.remove('hidden');
+            document.getElementById('dashboard-screen').classList.add('hidden');
+            
+            // Reset compiler mini-game
+            progress = 0;
+            const bar = document.getElementById('progress-bar');
+            const percentText = document.getElementById('progress-percent');
+            const statusText = document.getElementById('progress-status');
+            const btn = document.getElementById('decrypt-btn');
+            
+            bar.style.width = '0%';
+            percentText.textContent = '0%';
+            statusText.textContent = "Background compiler idle.";
+            btn.textContent = "RUN COMPILER";
+            btn.disabled = false;
+            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            isDecrypting = false;
+        }
+
+        // Support Enter Key on login
+        document.getElementById('password-input').addEventListener('keypress', function(event) {
+            if (event.key === 'Enter') {
+                attemptLogin();
+            }
+        });
+    </script>
+</body>
+</html>
